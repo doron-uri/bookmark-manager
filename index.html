@@ -136,5 +136,28 @@
       </form>
     </div>
   </div>
+
+  <script>
+    const form = document.querySelector('form');
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+
+      const url = form.url.value.trim();
+      const title = form.title.value.trim();
+      const category = form.category.value.trim();
+
+      if (!url || !title || !category) return;
+
+      const bookmark = { url, title, category };
+
+      const bookmarks = JSON.parse(localStorage.getItem('bookmarks') || '[]');
+      bookmarks.push(bookmark);
+      localStorage.setItem('bookmarks', JSON.stringify(bookmarks));
+
+      console.log('Saved bookmark:', bookmark);
+      form.reset();
+    });
+  </script>
 </body>
 </html>
