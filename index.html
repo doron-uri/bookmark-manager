@@ -93,8 +93,16 @@
       background: #2d46d6;
     }
 
+    .search-wrap {
+      margin-top: 16px;
+    }
+
+    .search-wrap input {
+      width: 100%;
+    }
+
     .bookmarks {
-      margin-top: 32px;
+      margin-top: 16px;
     }
 
     .bookmarks h2 {
@@ -184,19 +192,39 @@
       </form>
     </div>
 
+    <div class="search-wrap">
+      <input
+        type="search"
+        id="search"
+        placeholder="Search bookmarks..."
+        autocomplete="off"
+      >
+    </div>
+
     <div id="bookmarks-list" class="bookmarks"></div>
   </div>
 
   <script>
     const form = document.querySelector('form');
     const bookmarksList = document.getElementById('bookmarks-list');
+    const searchInput = document.getElementById('search');
 
     function renderBookmarks() {
       const bookmarks = JSON.parse(localStorage.getItem('bookmarks') || '[]');
+      const query = searchInput.value.trim().toLowerCase();
+
+      const filtered = query
+        ? bookmarks.filter(function (b) {
+            return b.title.toLowerCase().includes(query) ||
+                   b.url.toLowerCase().includes(query) ||
+                   b.category.toLowerCase().includes(query);
+          })
+        : bookmarks;
+
       bookmarksList.innerHTML = '';
 
       const groups = {};
-      bookmarks.forEach(function (b) {
+      filtered.forEach(function (b) {
         if (!groups[b.category]) groups[b.category] = [];
         groups[b.category].push(b);
       });
@@ -241,6 +269,8 @@
       form.reset();
       renderBookmarks();
     });
+
+    searchInput.addEventListener('input', renderBookmarks);
 
     renderBookmarks();
   </script>
