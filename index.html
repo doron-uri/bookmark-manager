@@ -71,8 +71,14 @@
       box-shadow: 0 0 0 3px rgba(79, 110, 247, 0.12);
     }
 
+    .form-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
     button[type="submit"] {
-      width: 100%;
+      flex: 1;
       padding: 10px;
       background: #4f6ef7;
       color: #fff;
@@ -82,7 +88,6 @@
       font-weight: 500;
       cursor: pointer;
       transition: background 0.15s;
-      margin-top: 4px;
     }
 
     button[type="submit"]:hover {
@@ -91,6 +96,68 @@
 
     button[type="submit"]:active {
       background: #2d46d6;
+    }
+
+    #cancel-btn {
+      flex: 1;
+      padding: 10px;
+      background: #fff;
+      color: #6b7280;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      font-size: 0.9375rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    #cancel-btn:hover {
+      background: #f9fafb;
+      color: #374151;
+    }
+
+    .bookmark-row {
+      display: flex;
+      align-items: center;
+    }
+
+    .bookmark-row a {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .bookmark-actions {
+      display: flex;
+      gap: 2px;
+      padding: 0 8px;
+      flex-shrink: 0;
+    }
+
+    .btn-edit,
+    .btn-delete {
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 0.8125rem;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-weight: 500;
+    }
+
+    .btn-edit {
+      color: #4f6ef7;
+    }
+
+    .btn-edit:hover {
+      background: #f0f4ff;
+    }
+
+    .btn-delete {
+      color: #ef4444;
+    }
+
+    .btn-delete:hover {
+      background: #fff5f5;
     }
 
     .search-wrap {
@@ -188,7 +255,10 @@
           >
         </div>
 
-        <button type="submit">Save</button>
+        <div class="form-actions">
+          <button type="submit" id="submit-btn">Save</button>
+          <button type="button" id="cancel-btn" hidden>Cancel</button>
+        </div>
       </form>
     </div>
 
@@ -208,25 +278,32 @@
     const form = document.querySelector('form');
     const bookmarksList = document.getElementById('bookmarks-list');
     const searchInput = document.getElementById('search');
+    const submitBtn = document.getElementById('submit-btn');
+    const cancelBtn = document.getElementById('cancel-btn');
+
+    let editingIndex = null;
 
     function renderBookmarks() {
       const bookmarks = JSON.parse(localStorage.getItem('bookmarks') || '[]');
       const query = searchInput.value.trim().toLowerCase();
 
+      const indexed = bookmarks.map(function (b, i) { return { b: b, i: i }; });
       const filtered = query
-        ? bookmarks.filter(function (b) {
+        ? indexed.filter(function (entry) {
+            var b = entry.b;
             return b.title.toLowerCase().includes(query) ||
                    b.url.toLowerCase().includes(query) ||
                    b.category.toLowerCase().includes(query);
           })
-        : bookmarks;
+        : indexed;
 
       bookmarksList.innerHTML = '';
 
       const groups = {};
-      filtered.forEach(function (b) {
-        if (!groups[b.category]) groups[b.category] = [];
-        groups[b.category].push(b);
+      filtered.forEach(function (entry) {
+        var cat = entry.b.category;
+        if (!groups[cat]) groups[cat] = [];
+        groups[cat].push(entry);
       });
 
       Object.keys(groups).sort().forEach(function (category) {
@@ -234,14 +311,40 @@
         heading.textContent = category;
 
         const ul = document.createElement('ul');
-        groups[category].forEach(function (b) {
+        groups[category].forEach(function (entry) {
+          var b = entry.b;
+          var i = entry.i;
+
           const li = document.createElement('li');
+          const row = document.createElement('div');
+          row.className = 'bookmark-row';
+
           const a = document.createElement('a');
           a.href = b.url;
           a.textContent = b.title;
           a.target = '_blank';
           a.rel = 'noopener noreferrer';
-          li.appendChild(a);
+
+          const actions = document.createElement('div');
+          actions.className = 'bookmark-actions';
+
+          const editBtn = document.createElement('button');
+          editBtn.type = 'button';
+          editBtn.className = 'btn-edit';
+          editBtn.textContent = 'Edit';
+          editBtn.addEventListener('click', function () { editBookmark(i); });
+
+          const deleteBtn = document.createElement('button');
+          deleteBtn.type = 'button';
+          deleteBtn.className = 'btn-delete';
+          deleteBtn.textContent = 'Delete';
+          deleteBtn.addEventListener('click', function () { deleteBookmark(i); });
+
+          actions.appendChild(editBtn);
+          actions.appendChild(deleteBtn);
+          row.appendChild(a);
+          row.appendChild(actions);
+          li.appendChild(row);
           ul.appendChild(li);
         });
 
@@ -249,6 +352,41 @@
         bookmarksList.appendChild(ul);
       });
     }
+
+    function deleteBookmark(index) {
+      if (!confirm('Delete this bookmark?')) return;
+      const bookmarks = JSON.parse(localStorage.getItem('bookmarks') || '[]');
+      bookmarks.splice(index, 1);
+      localStorage.setItem('bookmarks', JSON.stringify(bookmarks));
+      if (editingIndex === index) {
+        cancelEdit();
+      } else {
+        if (editingIndex !== null && editingIndex > index) editingIndex--;
+        renderBookmarks();
+      }
+    }
+
+    function editBookmark(index) {
+      const bookmarks = JSON.parse(localStorage.getItem('bookmarks') || '[]');
+      const b = bookmarks[index];
+      form.url.value = b.url;
+      form.title.value = b.title;
+      form.category.value = b.category;
+      editingIndex = index;
+      submitBtn.textContent = 'Update';
+      cancelBtn.hidden = false;
+      form.url.focus();
+    }
+
+    function cancelEdit() {
+      editingIndex = null;
+      submitBtn.textContent = 'Save';
+      cancelBtn.hidden = true;
+      form.reset();
+      renderBookmarks();
+    }
+
+    cancelBtn.addEventListener('click', cancelEdit);
 
     form.addEventListener('submit', function (e) {
       e.preventDefault();
@@ -259,13 +397,19 @@
 
       if (!url || !title || !category) return;
 
-      const bookmark = { url, title, category };
-
       const bookmarks = JSON.parse(localStorage.getItem('bookmarks') || '[]');
-      bookmarks.push(bookmark);
-      localStorage.setItem('bookmarks', JSON.stringify(bookmarks));
 
-      console.log('Saved bookmark:', bookmark);
+      if (editingIndex !== null) {
+        bookmarks[editingIndex] = { url, title, category };
+        editingIndex = null;
+        submitBtn.textContent = 'Save';
+        cancelBtn.hidden = true;
+      } else {
+        bookmarks.push({ url, title, category });
+        console.log('Saved bookmark:', { url, title, category });
+      }
+
+      localStorage.setItem('bookmarks', JSON.stringify(bookmarks));
       form.reset();
       renderBookmarks();
     });
